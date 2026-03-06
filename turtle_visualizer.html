@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>✨ Rainbow Galaxy Visualizer</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700&display=swap');
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: #000;
+    color: #ccc;
+    font-family: 'Share Tech Mono', monospace;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-height: 100vh;
+    padding: 24px 16px 40px;
+    overflow-x: hidden;
+  }
+
+  h1 {
+    font-family: 'Orbitron', sans-serif;
+    font-size: clamp(1.1rem, 3vw, 1.7rem);
+    letter-spacing: 0.18em;
+    background: linear-gradient(90deg, #ff4fd8, #4fc3f7, #7fff6b, #ffeb3b, #ff4fd8);
+    background-size: 300% auto;
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    animation: shimmer 4s linear infinite;
+    margin-bottom: 6px;
+  }
+  @keyframes shimmer { to { background-position: 300% center; } }
+
+  .subtitle {
+    font-size: 0.7rem;
+    color: #555;
+    letter-spacing: 0.12em;
+    margin-bottom: 20px;
+  }
+
+  /* ── Layout ── */
+  .main {
+    display: flex;
+    gap: 24px;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    justify-content: center;
+    width: 100%;
+    max-width: 1100px;
+  }
+
+  /* ── Canvas ── */
+  .canvas-wrap {
+    position: relative;
+    flex-shrink: 0;
+  }
+  canvas {
+    display: block;
+    border: 1px solid #1a1a2e;
+    border-radius: 6px;
+    box-shadow: 0 0 40px #0d0d1a, 0 0 80px #070710;
+  }
+  #progressBar {
+    position: absolute;
+    bottom: 0; left: 0;
+    height: 3px;
+    background: linear-gradient(90deg,#ff4fd8,#4fc3f7,#7fff6b);
+    border-radius: 0 0 0 6px;
+    width: 0%;
+    transition: width 0.1s linear;
+  }
+
+  /* ── Code Panel ── */
+  .code-panel {
+    flex: 1;
+    min-width: 260px;
+    max-width: 380px;
+    background: #060610;
+    border: 1px solid #1a1a2e;
+    border-radius: 6px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+  .code-header {
+    background: #0d0d1e;
+    padding: 8px 14px;
+    font-size: 0.65rem;
+    letter-spacing: 0.1em;
+    color: #4fc3f7;
+    border-bottom: 1px solid #1a1a2e;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .dot { width: 9px; height: 9px; border-radius: 50%; }
+  .dot.r { background: #ff5f57; }
+  .dot.y { background: #febc2e; }
+  .dot.g { background: #28c840; }
+
+  pre {
+    padding: 14px;
+    font-size: 0.72rem;
+    line-height: 1.75;
+    overflow-y: auto;
+    max-height: 520px;
+    flex: 1;
+    color: #aaa;
+  }
+  .line { display: block; border-radius: 3px; padding: 1px 4px; transition: background 0.15s; }
+  .line.active { background: #1a1a3a; color: #fff; }
+  .line.done   { color: #666; }
+
+  /* token colours */
+  .kw  { color: #c792ea; }
+  .fn  { color: #82aaff; }
+  .str { color: #c3e88d; }
+  .num { color: #f78c6c; }
+  .cm  { color: #546e7a; font-style: italic; }
+  .op  { color: #89ddff; }
+
+  /* ── Controls ── */
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 14px;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    max-width: 560px;
+  }
+  button {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.72rem;
+    letter-spacing: 0.08em;
+    padding: 8px 18px;
+    border: 1px solid #2a2a4a;
+    border-radius: 4px;
+    background: #0d0d1e;
+    color: #ccc;
+    cursor: pointer;
+    transition: background 0.2s, color 0.2s, border-color 0.2s;
+  }
+  button:hover  { background: #1a1a3a; color: #fff; border-color: #4fc3f7; }
+  button.active { background: #1a1a3a; color: #4fc3f7; border-color: #4fc3f7; }
+
+  label { font-size: 0.7rem; color: #666; }
+  input[type=range] {
+    accent-color: #4fc3f7;
+    width: 110px;
+    cursor: pointer;
+  }
+
+  .stats {
+    font-size: 0.65rem;
+    color: #444;
+    letter-spacing: 0.06em;
+    margin-top: 8px;
+    text-align: center;
+  }
+  .stats span { color: #4fc3f7; }
+</style>
+</head>
+<body>
+
+<h1>RAINBOW GALAXY VISUALIZER</h1>
+<p class="subtitle">turtle graphics · canvas reimplementation · live playback</p>
+
+<div class="main">
+  <!-- Canvas -->
+  <div class="canvas-wrap">
+    <canvas id="c" width="560" height="560"></canvas>
+    <div id="progressBar"></div>
+  </div>
+
+  <!-- Code panel -->
+  <div class="code-panel">
+    <div class="code-header">
+      <div class="dot r"></div><div class="dot y"></div><div class="dot g"></div>
+      enhanced_turtle.py
+    </div>
+    <pre id="codeView"></pre>
+  </div>
+</div>
+
+<!-- Controls -->
+<div class="controls">
+  <button id="btnPlay" class="active">⏸ PAUSE</button>
+  <button id="btnReset">↺ RESET</button>
+  <button id="btnInstant">⚡ INSTANT</button>
+  <label>SPEED <input type="range" id="speedSlider" min="1" max="20" value="6"></label>
+</div>
+<div class="stats" id="stats">PHASE — &nbsp;&nbsp; STEP <span id="stepCount">0</span></div>
+
+<script>
+// ─────────────────────────────────────────────
+// CODE LINES (for syntax panel)
+// ─────────────────────────────────────────────
+const CODE_LINES = [
+  [`<span class="kw">import</span> turtle, colorsys`, null],
+  [``, null],
+  [`<span class="cm"># Screen Setup</span>`, null],
+  [`wn <span class="op">=</span> turtle.<span class="fn">Screen</span>()`, 'setup'],
+  [`wn.<span class="fn">bgcolor</span>(<span class="str">"black"</span>)`, 'setup'],
+  [`wn.<span class="fn">setup</span>(<span class="num">800</span>, <span class="num">800</span>)`, 'setup'],
+  [`wn.<span class="fn">tracer</span>(<span class="num">0</span>)`, 'setup'],
+  [``, null],
+  [`<span class="cm"># Turtle Setup</span>`, null],
+  [`t <span class="op">=</span> turtle.<span class="fn">Turtle</span>()`, 'setup'],
+  [`t.<span class="fn">hideturtle</span>()`, 'setup'],
+  [`t.<span class="fn">width</span>(<span class="num">2</span>)`, 'setup'],
+  [``, null],
+  [`<span class="cm"># Draw Starburst Ring</span>`, null],
+  [`<span class="kw">def</span> <span class="fn">draw_starburst</span>(rays<span class="op">=</span><span class="num">36</span>, length<span class="op">=</span><span class="num">250</span>):`, 'starburst'],
+  [`    <span class="kw">for</span> i <span class="kw">in</span> <span class="fn">range</span>(rays):`, 'starburst'],
+  [`        hue <span class="op">=</span> i <span class="op">/</span> rays`, 'starburst'],
+  [`        t.<span class="fn">pencolor</span>(r, g, b)`, 'starburst'],
+  [`        t.<span class="fn">forward</span>(length <span class="op">*</span> <span class="num">0.06</span>)`, 'starburst'],
+  [``, null],
+  [`<span class="cm"># Draw Galaxy Arms</span>`, null],
+  [`<span class="kw">def</span> <span class="fn">draw_galaxy</span>(spirals<span class="op">=</span><span class="num">6</span>, loops<span class="op">=</span><span class="num">80</span>):`, 'galaxy'],
+  [`    <span class="kw">for</span> arm <span class="kw">in</span> <span class="fn">range</span>(spirals):`, 'galaxy'],
+  [`        <span class="kw">for</span> i <span class="kw">in</span> <span class="fn">range</span>(loops):`, 'galaxy'],
+  [`            hue <span class="op">=</span> (arm<span class="op">/</span>spirals <span class="op">+</span> i<span class="op">/</span>loops) <span class="op">%</span> <span class="num">1.0</span>`, 'galaxy'],
+  [`            t.<span class="fn">circle</span>(<span class="num">5</span> <span class="op">+</span> i <span class="op">*</span> <span class="num">1.5</span>, <span class="num">30</span>)`, 'galaxy'],
+  [`            t.<span class="fn">width</span>(<span class="num">1</span> <span class="op">+</span> i <span class="op">*</span> <span class="num">0.04</span>)`, 'galaxy'],
+  [``, null],
+  [`<span class="cm"># Draw Glowing Centre</span>`, null],
+  [`<span class="kw">def</span> <span class="fn">draw_centre</span>():`, 'centre'],
+  [`    <span class="kw">for</span> r <span class="kw">in</span> <span class="fn">range</span>(<span class="num">30</span>, <span class="num">0</span>, <span class="op">-</span><span class="num">2</span>):`, 'centre'],
+  [`        t.<span class="fn">circle</span>(radius)`, 'centre'],
+  [``, null],
+  [`<span class="cm"># Render</span>`, null],
+  [`<span class="fn">draw_starburst</span>()`, 'starburst'],
+  [`<span class="fn">draw_galaxy</span>()`, 'galaxy'],
+  [`<span class="fn">draw_centre</span>()`, 'centre'],
+  [`wn.<span class="fn">update</span>()`, 'done'],
+];
+
+// ─────────────────────────────────────────────
+// DRAWING ENGINE
+// ─────────────────────────────────────────────
+const canvas = document.getElementById('c');
+const ctx    = canvas.getContext('2d');
+const W = canvas.width, H = canvas.height;
+const cx = W / 2, cy = H / 2;
+
+function hsv(h, s, v) {
+  let r,g,b;
+  const i = Math.floor(h*6), f=h*6-i, p=v*(1-s), q=v*(1-f*s), t=v*(1-(1-f)*s);
+  switch(i%6){case 0:r=v,g=t,b=p;break;case 1:r=q,g=v,b=p;break;
+    case 2:r=p,g=v,b=t;break;case 3:r=p,g=q,b=v;break;
+    case 4:r=t,g=p,b=v;break;case 5:r=v,g=p,b=q;break;}
+  return `rgb(${(r*255)|0},${(g*255)|0},${(b*255)|0})`;
+}
+
+// Pre-build all draw commands
+function buildCommands() {
+  const cmds = [];
+  const SPIRALS=6, LOOPS=80, RAYS=36, BURST_LEN=250;
+  const DEG = Math.PI/180;
+
+  // ── Starburst ──
+  for (let i=0; i<RAYS; i++) {
+    const hue = i/RAYS;
+    const angle = i * (360/RAYS) * DEG;
+    const color = hsv(hue, 1, 0.8);
+    for (let d=0; d<5; d++) {
+      const r0 = d * BURST_LEN * 0.1;
+      const r1 = r0 + BURST_LEN * 0.06;
+      cmds.push({ phase:'starburst', color, lw:1,
+        x0: cx + r0*Math.cos(angle-Math.PI/2),
+        y0: cy + r0*Math.sin(angle-Math.PI/2),
+        x1: cx + r1*Math.cos(angle-Math.PI/2),
+        y1: cy + r1*Math.sin(angle-Math.PI/2) });
+    }
+  }
+
+  // ── Galaxy arms ──
+  for (let arm=0; arm<SPIRALS; arm++) {
+    let px = cx, py = cy;
+    let heading = arm*(360/SPIRALS)*DEG - Math.PI/2;
+    for (let i=0; i<LOOPS; i++) {
+      const hue = ((arm/SPIRALS)+(i/LOOPS))%1;
+      const color = hsv(hue, 1, 1);
+      const lw = 1 + i*0.04;
+      const arcSteps = 6;
+      const arcDeg = 30/arcSteps;
+      const radius = 5 + i*1.5;
+      // simulate t.circle(radius, 30) – 30° arc
+      // turtle circles: centre is to turtle's left
+      for (let s=0; s<arcSteps; s++) {
+        const cAngle = heading + Math.PI/2;     // centre is 90° left
+        const cX = px - radius*Math.cos(cAngle)*0;
+        // approximate: just use arc math
+        const nx = px + radius * arcDeg*DEG * Math.cos(heading);
+        const ny = py + radius * arcDeg*DEG * Math.sin(heading);
+        cmds.push({ phase:'galaxy', color, lw, x0:px, y0:py, x1:nx, y1:ny });
+        heading += arcDeg*DEG;
+        px = nx; py = ny;
+      }
+    }
+  }
+
+  // ── Centre glow ──
+  for (let r=30; r>0; r-=2) {
+    const hue = r/30;
+    const color = hsv(hue, 0.6, 1);
+    const steps = 36;
+    for (let s=0; s<steps; s++) {
+      const a0 = (s/steps)*Math.PI*2;
+      const a1 = ((s+1)/steps)*Math.PI*2;
+      cmds.push({ phase:'centre', color, lw:2,
+        x0: cx + r*Math.cos(a0), y0: cy + r*Math.sin(a0),
+        x1: cx + r*Math.cos(a1), y1: cy + r*Math.sin(a1) });
+    }
+  }
+
+  return cmds;
+}
+
+const CMDS = buildCommands();
+const TOTAL = CMDS.length;
+
+// ─────────────────────────────────────────────
+// PLAYBACK STATE
+// ─────────────────────────────────────────────
+let step = 0;
+let playing = true;
+let rafId = null;
+let lastTime = 0;
+let msPerStep = 2;       // controlled by slider
+
+function getActiveCodeLine(phase) {
+  const map = { setup:3, starburst:14, galaxy:21, centre:29, done:35 };
+  return map[phase] ?? null;
+}
+
+// ─────────────────────────────────────────────
+// RENDER
+// ─────────────────────────────────────────────
+function drawStep(i) {
+  const c = CMDS[i];
+  ctx.strokeStyle = c.color;
+  ctx.lineWidth   = c.lw;
+  ctx.lineCap     = 'round';
+  ctx.beginPath();
+  ctx.moveTo(c.x0, c.y0);
+  ctx.lineTo(c.x1, c.y1);
+  ctx.stroke();
+}
+
+function updateCodePanel(phase) {
+  const active = getActiveCodeLine(phase);
+  const pre = document.getElementById('codeView');
+  pre.innerHTML = CODE_LINES.map(([html, ph], idx) => {
+    const cls = idx === active ? 'active' : (step > 0 && ph && ph !== phase && isPhaseCompleted(ph) ? 'done' : '');
+    return `<span class="line ${cls}">${html || ' '}</span>`;
+  }).join('\n');
+  if (active !== null) {
+    const el = pre.querySelectorAll('.line')[active];
+    if (el) el.scrollIntoView({ block:'nearest', behavior:'smooth' });
+  }
+}
+
+function isPhaseCompleted(ph) {
+  const order = ['setup','starburst','galaxy','centre'];
+  const cur = CMDS[Math.min(step, TOTAL-1)]?.phase;
+  return order.indexOf(ph) < order.indexOf(cur);
+}
+
+function updateStats(phase) {
+  document.getElementById('stepCount').textContent = step;
+  document.querySelector('#stats').innerHTML =
+    `PHASE <span>${(phase||'—').toUpperCase()}</span> &nbsp;&nbsp; STEP <span id="stepCount">${step}</span> / ${TOTAL}`;
+  document.getElementById('progressBar').style.width = `${(step/TOTAL)*100}%`;
+}
+
+// ─────────────────────────────────────────────
+// ANIMATION LOOP
+// ─────────────────────────────────────────────
+const speedSlider = document.getElementById('speedSlider');
+function getStepsPerFrame() { return parseInt(speedSlider.value)**2; }
+
+function loop(ts) {
+  if (!playing) return;
+  const spf = getStepsPerFrame();
+  for (let k=0; k<spf && step<TOTAL; k++, step++) drawStep(step);
+
+  const cur = CMDS[Math.min(step-1, TOTAL-1)];
+  updateCodePanel(cur?.phase);
+  updateStats(cur?.phase);
+
+  if (step < TOTAL) rafId = requestAnimationFrame(loop);
+  else { playing = false; document.getElementById('btnPlay').textContent = '▶ PLAY'; }
+}
+
+function reset() {
+  cancelAnimationFrame(rafId);
+  step = 0; playing = false;
+  ctx.clearRect(0,0,W,H);
+  document.getElementById('progressBar').style.width='0%';
+  document.getElementById('btnPlay').textContent = '▶ PLAY';
+  document.getElementById('btnPlay').classList.remove('active');
+  updateCodePanel(null);
+  updateStats(null);
+}
+
+function play() {
+  if (step >= TOTAL) { reset(); step=0; }
+  playing = true;
+  document.getElementById('btnPlay').textContent = '⏸ PAUSE';
+  document.getElementById('btnPlay').classList.add('active');
+  rafId = requestAnimationFrame(loop);
+}
+
+function pause() {
+  playing = false;
+  cancelAnimationFrame(rafId);
+  document.getElementById('btnPlay').textContent = '▶ PLAY';
+  document.getElementById('btnPlay').classList.remove('active');
+}
+
+// ─────────────────────────────────────────────
+// CONTROLS
+// ─────────────────────────────────────────────
+document.getElementById('btnPlay').onclick = () => playing ? pause() : play();
+document.getElementById('btnReset').onclick = reset;
+document.getElementById('btnInstant').onclick = () => {
+  pause();
+  ctx.clearRect(0,0,W,H);
+  for (step=0; step<TOTAL; step++) drawStep(step);
+  const cur = CMDS[TOTAL-1];
+  updateCodePanel(cur?.phase);
+  updateStats(cur?.phase);
+  document.getElementById('progressBar').style.width='100%';
+};
+
+// ── Init code panel & autoplay ──
+updateCodePanel(null);
+updateStats(null);
+play();
+</script>
+</body>
+</html>
